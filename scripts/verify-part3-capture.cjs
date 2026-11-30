@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const { chromium } = require('playwright');
 
 const [name, view, file] = process.argv.slice(2);
-const baseUrl = 'http://127.0.0.1:8080';
+const baseUrl = 'https://127.0.0.1:8080';
 const appPath = '/applications/argocd/rudra-patel-module6';
 
 async function renderFile(page) {
