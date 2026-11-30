@@ -1,0 +1,100 @@
+name: ymb-module6
+services:
+  mongo:
+    image: mongo:7.0
+    restart: unless-stopped
+    volumes: [mongo_data:/data/db]
+    networks: [data]
+    healthcheck:
+      test: [CMD, mongosh, --quiet, --eval, "quit(db.adminCommand('ping').ok ? 0 : 1)"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+  mongo-reporting:
+    image: mongo:7.0
+    restart: unless-stopped
+    volumes: [reporting_data:/data/db]
+    networks: [data]
+    healthcheck:
+      test: [CMD, mongosh, --quiet, --eval, "quit(db.adminCommand('ping').ok ? 0 : 1)"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment:
+      MONGO_URI: mongodb://mongo:27017/bank_app
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
+    depends_on:
+      mongo: {condition: service_healthy}
+    networks: [app, data]
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/api/login')"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+  syncer:
+    build:
+      context: ./syncer
+    environment:
+      SRC_URI: mongodb://mongo:27017
+      SRC_DB: bank_app
+      DEST_URI: mongodb://mongo-reporting:27017
+      DEST_DB: bank_app
+      INTERVAL_SECONDS: "2"
+    depends_on:
+      mongo: {condition: service_healthy}
+      mongo-reporting: {condition: service_healthy}
+    networks: [data]
+    restart: unless-stopped
+  transactions:
+    build:
+      context: ./transactions
+      dockerfile: Dockerfile
+    environment:
+      MONGO_URI: mongodb://mongo-reporting:27017/bank_app
+      PORT: "3000"
+    depends_on:
+      mongo-reporting: {condition: service_healthy}
+    networks: [app, data]
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      retries: 24
+  studentportfolio:
+    build:
+      context: ./studentportfolio
+      dockerfile: Dockerfile
+    depends_on:
+      backend: {condition: service_healthy}
+    networks: [app]
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD-SHELL, "wget -q -O /dev/null http://127.0.0.1/"]
+      interval: 5s
+      retries: 24
+  nginx:
+    image: nginx:alpine
+    ports: ["127.0.0.1:${YMB_HTTP_PORT:-80}:80"]
+    volumes: [./nginx.conf:/etc/nginx/nginx.conf:ro]
+    depends_on:
+      backend: {condition: service_healthy}
+      studentportfolio: {condition: service_healthy}
+      transactions: {condition: service_healthy}
+    networks: [app]
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD-SHELL, "wget -q -O /dev/null http://127.0.0.1/"]
+      interval: 5s
+      retries: 24
+volumes:
+  mongo_data:
+  reporting_data:
+networks:
+  app:
+  data:
+    internal: true
