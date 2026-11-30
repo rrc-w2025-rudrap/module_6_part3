@@ -1,0 +1,34 @@
+name: Render the Part 3 submission report
+on:
+  push:
+    branches: [part3-report-render]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: part3-minikube-evidence
+          path: work/part3-minikube-evidence
+          run-id: 46448859647
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Render the Word document
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libreoffice-writer poppler-utils fonts-carlito
+          python -m pip install python-docx pillow
+          cp report/deployment-summary.txt report/reflection.txt work/part3-minikube-evidence/
+          python report/build_module6_report.py
+          mkdir -p preview
+          soffice -env:UserInstallation=file:///tmp/module6-render --headless --convert-to pdf --outdir preview work/Rudra_Patel_Module_6_Part_3.docx
+          pdftoppm -r 110 -png preview/Rudra_Patel_Module_6_Part_3.pdf preview/page
+          cp work/Rudra_Patel_Module_6_Part_3.docx preview/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part3-rendered-report
+          path: preview/
