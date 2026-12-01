@@ -2,6 +2,7 @@ from pathlib import Path
 import sys
 from docx import Document
 from docx.shared import Inches, Pt, RGBColor
+from docx.oxml.ns import qn
 from PIL import Image
 
 root = Path.cwd()
@@ -17,6 +18,8 @@ normal.font.name = "Aptos"
 normal.font.size = Pt(11)
 for name in ("Title", "Heading 1", "Heading 2"):
     document.styles[name].font.color.rgb = RGBColor(0, 0, 0)
+for border in document.styles["Title"].element.iter(qn("w:pBdr")):
+    border.getparent().remove(border)
 document.add_paragraph("Module 6 Part 3 GitOps Deployment", "Title")
 document.add_paragraph("Rudra Patel  |  COMP-4001  |  Yarrow-Mullein Bank Services")
 document.add_heading("Pipeline and Deployment", level=1)
@@ -36,13 +39,13 @@ captions = {
     "012": "The Argo CD Applications page after signing in to the runner’s instance.",
     "013": "The Argo CD Application manifest targets the GitOps verification branch and enables self-healing.",
     "014": "The first GitOps revision finished syncing in the Argo CD application.",
-    "015": "The Argo CD synchronization panel for the Part 3 application.",
+    "015": "The Argo CD application during the synchronization-panel check.",
     "016": "The updated GitOps revision reached Synced and Healthy in Argo CD.",
 }
 images = [number for number in captions if (evidence / f"{number}.png").is_file()]
 for number in images:
-    document.add_page_break()
-    document.add_heading(f"Screenshot {number}", level=1)
+    heading = document.add_heading(f"Screenshot {number}", level=1)
+    heading.paragraph_format.page_break_before = True
     document.add_paragraph(captions[number])
     path = evidence / f"{number}.png"
     with Image.open(path) as screenshot:
